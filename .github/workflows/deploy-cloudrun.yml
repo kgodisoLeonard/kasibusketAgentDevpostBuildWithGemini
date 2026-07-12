@@ -1,0 +1,66 @@
+name: Deploy to Google Cloud Run
+
+on:
+  workflow_run:
+    workflows: ["Build and publish Docker images"]
+    types: [completed]
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/kasibusket-backend:latest
+  SERVICE_NAME: kasibusket-backend
+  REGION: us-central1
+
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v1
+        with:
+          service_account_key: ${{ secrets.GCP_SA_KEY }}
+          project_id: ${{ secrets.GCP_PROJECT }}
+
+      - name: Configure Docker credential helper for GHCR
+        run: |
+          echo "Configuring Docker credential helpers"
+          gcloud auth configure-docker --quiet
+
+      - name: Deploy to Cloud Run
+        env:
+          IMAGE: ${{ env.IMAGE }}
+          SERVICE: ${{ env.SERVICE_NAME }}
+          REGION: ${{ env.REGION }}
+          PROJECT: ${{ secrets.GCP_PROJECT }}
+        run: |
+          echo "Deploying $SERVICE -> $REGION in project $PROJECT using image $IMAGE"
+          gcloud run deploy "$SERVICE" \
+            --image "$IMAGE" \
+            --region "$REGION" \
+            --platform managed \
+            --project "$PROJECT" \
+            --allow-unauthenticated
+
+      - name: Smoke test backend
+        env:
+          SERVICE: ${{ env.SERVICE_NAME }}
+          REGION: ${{ env.REGION }}
+          PROJECT: ${{ secrets.GCP_PROJECT }}
+        run: |
+          set -euo pipefail
+          echo "Discovering URL for $SERVICE in $REGION"
+          URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format='value(status.url)')
+          echo "Backend URL: $URL"
+          echo "Checking $URL/health"
+          http_status=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "$URL/health" || true)
+          if [ "$http_status" != "200" ]; then
+            echo "Health probe failed with status $http_status"
+            curl -sS "$URL/health" || true
+            exit 1
+          fi
+          echo "Backend health OK"

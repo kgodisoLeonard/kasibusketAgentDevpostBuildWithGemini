@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import Database from 'better-sqlite3';
+import pg from 'pg';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,23 +31,69 @@ if (!fs.existsSync(dataDir)) {
 }
 
 const dbPath = process.env.DB_PATH || path.resolve(dataDir, 'kasibusket.db');
-const db = new Database(dbPath);
+const dbDir = path.dirname(dbPath);
+if (!fs.existsSync(dbDir)) {
+  fs.mkdirSync(dbDir, { recursive: true });
+}
 
-db.prepare(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'user',
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )
-`).run();
+const usePostgres = Boolean(process.env.DATABASE_URL);
+let db;
+let dbType = 'sqlite';
+
+if (usePostgres) {
+  const { Pool } = pg;
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  db = pool;
+  dbType = 'postgres';
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'user',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+} else {
+  db = new Database(dbPath);
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'user',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+}
 
 const hashPassword = (password) => bcrypt.hashSync(password, 12);
 const comparePassword = (password, hash) => bcrypt.compareSync(password, hash);
 const signToken = (user) => jwt.sign({ sub: user.id, username: user.username, role: user.role }, jwtSecret, { expiresIn: jwtTtl });
 const verifyToken = (token) => jwt.verify(token, jwtSecret);
 const sanitizeUser = (user) => ({ id: user.id, username: user.username, role: user.role, created_at: user.created_at });
+
+const getUserByUsername = (username) => {
+  if (usePostgres) {
+    return db.query('SELECT id, username, role, password_hash, created_at FROM users WHERE username = $1', [username]).then((result) => result.rows[0] || null);
+  }
+  return db.prepare('SELECT id, username, role, password_hash, created_at FROM users WHERE username = ?').get(username);
+};
+
+const getUserById = (id) => {
+  if (usePostgres) {
+    return db.query('SELECT id, username, role, created_at FROM users WHERE id = $1', [id]).then((result) => result.rows[0] || null);
+  }
+  return db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ?').get(id);
+};
+
+const registerUser = (username, passwordHash, role = 'user') => {
+  if (usePostgres) {
+    return db.query('INSERT INTO users (username, password_hash, role) VALUES ($1, $2, $3) RETURNING id, username, role, created_at', [username, passwordHash, role]).then((result) => result.rows[0]);
+  }
+  const result = db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)').run(username, passwordHash, role);
+  return db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ?').get(result.lastInsertRowid);
+};
 
 const authenticate = (req, res, next) => {
   if (!authRequired) {
@@ -142,7 +189,7 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'KasiBusket backend', timestamp: new Date().toISOString(), authRequired });
 });
 
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
   const username = (req.body?.username || '').trim().toLowerCase();
   const password = (req.body?.password || '').trim();
 
@@ -150,20 +197,21 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(400).json({ error: 'Username and password are required.' });
   }
 
-  const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+  const existing = usePostgres
+    ? (await db.query('SELECT id FROM users WHERE username = $1', [username])).rows[0]
+    : db.prepare('SELECT id FROM users WHERE username = ?').get(username);
   if (existing) {
     return res.status(409).json({ error: 'That username is already taken.' });
   }
 
   const passwordHash = hashPassword(password);
-  const result = db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)').run(username, passwordHash, 'user');
-  const user = db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ?').get(result.lastInsertRowid);
+  const user = await registerUser(username, passwordHash, 'user');
   const token = signToken(user);
 
   res.status(201).json({ token, user: sanitizeUser(user) });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const username = (req.body?.username || '').trim().toLowerCase();
   const password = (req.body?.password || '').trim();
 
@@ -171,7 +219,7 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(400).json({ error: 'Username and password are required.' });
   }
 
-  const user = db.prepare('SELECT id, username, role, password_hash, created_at FROM users WHERE username = ?').get(username);
+  const user = await getUserByUsername(username);
   if (!user || !comparePassword(password, user.password_hash)) {
     return res.status(401).json({ error: 'Invalid username or password.' });
   }
@@ -215,7 +263,8 @@ app.get('/api/config', (_req, res) => {
     geminiConfigured: Boolean(geminiApiKey),
     huaweiConfigured: Boolean(process.env.VITE_HUAWEI_API_TOKEN),
     authRequired,
-    databasePath: dbPath
+    databasePath: dbPath,
+    databaseType: dbType
   });
 });
 
@@ -226,5 +275,5 @@ app.get('*', (_req, res) => {
 
 app.listen(port, () => {
   console.log(`KasiBusket backend is running on http://localhost:${port}`);
-  console.log(`Auth is ${authRequired ? 'enabled' : 'disabled'} and the database is at ${dbPath}`);
+  console.log(`Auth is ${authRequired ? 'enabled' : 'disabled'} and the database is using ${dbType}`);
 });

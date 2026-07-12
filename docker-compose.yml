@@ -15,3 +15,13 @@ services:
       VITE_HUAWEI_API_MODEL: ${VITE_HUAWEI_API_MODEL:-glm-5}
     volumes:
       - ./server/data:/app/data
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    environment:
+      - VITE_BACKEND_PROXY_URL=http://backend:4000
+    depends_on:
+      - backend
