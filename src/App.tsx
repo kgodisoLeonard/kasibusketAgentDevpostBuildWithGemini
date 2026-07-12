@@ -31,10 +31,60 @@ export default function App() {
   } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
 
+  const persistAuthSession = (user: User | null, owner: Owner | null) => {
+    try {
+      if (user) {
+        localStorage.setItem('kasibusket.auth.user', JSON.stringify(user));
+        localStorage.removeItem('kasibusket.auth.owner');
+      } else if (owner) {
+        localStorage.setItem('kasibusket.auth.owner', JSON.stringify(owner));
+        localStorage.removeItem('kasibusket.auth.user');
+      } else {
+        localStorage.removeItem('kasibusket.auth.user');
+        localStorage.removeItem('kasibusket.auth.owner');
+      }
+    } catch (error) {
+      console.warn('Unable to persist auth session', error);
+    }
+  };
+
+  const clearStoredAuthSession = () => {
+    localStorage.removeItem('kasibusket.auth.user');
+    localStorage.removeItem('kasibusket.auth.owner');
+    sessionStorage.removeItem('kasibusket.auth.user');
+    sessionStorage.removeItem('kasibusket.auth.owner');
+    localStorage.removeItem('activeOrder');
+  };
+
+  const readStoredAuthSession = () => {
+    try {
+      const savedUser = localStorage.getItem('kasibusket.auth.user');
+      const savedOwner = localStorage.getItem('kasibusket.auth.owner');
+
+      if (savedUser) {
+        return { user: JSON.parse(savedUser) as User, owner: null as Owner | null };
+      }
+      if (savedOwner) {
+        return { user: null as User | null, owner: JSON.parse(savedOwner) as Owner };
+      }
+    } catch (error) {
+      console.warn('Unable to restore auth session', error);
+    }
+
+    return { user: null as User | null, owner: null as Owner | null };
+  };
+
   useEffect(() => {
     // Initialize all data (including combos)
     const initialData = initializeData();
     setData(initialData);
+
+    const restoredSession = readStoredAuthSession();
+    if (restoredSession.user) {
+      handleLogin(restoredSession.user, null);
+    } else if (restoredSession.owner) {
+      handleLogin(null, restoredSession.owner);
+    }
     // check supabase session and subscribe to auth changes
     (async () => {
       try {
@@ -124,6 +174,8 @@ export default function App() {
   }, []);
 
   const handleLogin = (user: User | null, owner: Owner | null) => {
+    persistAuthSession(user, owner);
+
     // Sync data state if login provided a refreshed object
     if (user) {
       setData(prev => {
@@ -150,23 +202,17 @@ export default function App() {
     setIsAuthenticated(true);
   };
 
-  // FIXED: Simplified logout that works immediately
   const handleLogout = () => {
-    // Clear all state
     setCurrentUser(null);
     setCurrentOwner(null);
     setIsAuthenticated(false);
     setShowShopRegistration(false);
-    
-    // Clear storage
-    localStorage.clear();
-    sessionStorage.clear();
-    
-    // Try to sign out from Supabase (don't await, don't let it block)
+    clearStoredAuthSession();
+
     try {
-      supabase.auth.signOut();
+      void supabase.auth.signOut();
     } catch (err) {
-      // Ignore errors
+      console.warn('Supabase sign-out failed', err);
     }
   };
 

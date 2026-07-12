@@ -20,20 +20,20 @@ export function Header({ cartItemsCount = 0, onMenuToggle, userName }: HeaderPro
             <Menu style={{ width: '1.1rem', height: '1.1rem', color: 'white' }} />
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <div style={{ 
-              width: '2.2rem', 
-              height: '2.2rem', 
-              background: 'white', 
-              borderRadius: '0.6rem', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
+            <div style={{
+              width: '2.2rem',
+              height: '2.2rem',
+              background: 'white',
+              borderRadius: '0.6rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               border: '1.5px solid rgba(255,255,255,0.3)',
               overflow: 'hidden'
             }}>
-              <img 
+              <img
                 src="https://i.pinimg.com/736x/29/b3/db/29b3db40387d3b7f5b7f687c8d46505d.jpg"
-                alt="KasiBusket Logo"
+                alt="KASIBUSKETAgent Logo"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
@@ -46,7 +46,7 @@ export function Header({ cartItemsCount = 0, onMenuToggle, userName }: HeaderPro
               />
             </div>
             <div>
-              <span className="font-heading" style={{ fontWeight: 800, fontSize: '1.05rem', color: 'white', display: 'block', lineHeight: 1.1 }}>KasiBusket</span>
+              <span className="font-heading" style={{ fontWeight: 800, fontSize: '1.05rem', color: 'white', display: 'block', lineHeight: 1.1 }}>KASIBUSKETAgent</span>
               <span style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.7)', lineHeight: 1 }}>Powered by Huawei Cloud</span>
             </div>
           </div>

@@ -32,6 +32,8 @@ export interface Owner {
   lastLogin?: Date;
   accountActive: boolean;
   role: 'owner';
+  address?: string;
+  tier?: 'free' | 'pro' | 'elite'; // subscription tier
 }
 
 export interface SpazaShop {
@@ -51,6 +53,8 @@ export interface SpazaShop {
   isOpen: boolean;
   offersCredit: boolean;
   disabilityFriendly: boolean;
+  shopType?: 'spaza' | 'service'; // spaza shop or service provider
+  serviceCategory?: string; // e.g. "Beauty", "Plumbing", "Auto"
 }
 
 export interface Product {

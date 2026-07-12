@@ -1,8 +1,14 @@
-﻿import { supabase } from '../utils/supabase/client';
+﻿import { toast } from 'sonner';
+import { supabase } from '../utils/supabase/client';
+import { publicAnonKey, supabaseUrl } from '../utils/supabase/info';
 
 export class AuthService {
   static async signInWithGoogle(): Promise<void> {
-    // Redirect-based sign in using Supabase OAuth
+    if (!supabaseUrl || !publicAnonKey) {
+      toast.error('Google sign-in is not configured yet. Use the demo credentials to continue.');
+      return;
+    }
+
     const redirectTo =
       typeof window !== 'undefined' ? window.location.origin : undefined;
 
@@ -13,7 +19,11 @@ export class AuthService {
   }
 
   static async signOut() {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch (error) {
+      console.warn('Supabase sign-out failed', error);
+    }
   }
 }
 

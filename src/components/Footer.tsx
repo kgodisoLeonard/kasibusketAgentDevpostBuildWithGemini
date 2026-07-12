@@ -8,20 +8,20 @@ export function Footer() {
           {/* Brand */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
-              <div style={{ 
-                width: '2.2rem', 
-                height: '2.2rem', 
-                background: 'white', 
-                borderRadius: '0.6rem', 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
+              <div style={{
+                width: '2.2rem',
+                height: '2.2rem',
+                background: 'white',
+                borderRadius: '0.6rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 border: '1.5px solid rgba(255,255,255,0.3)',
                 overflow: 'hidden'
               }}>
-                <img 
+                <img
                   src="https://i.pinimg.com/736x/29/b3/db/29b3db40387d3b7f5b7f687c8d46505d.jpg"
-                  alt="KasiBusket Logo"
+                  alt="KASIBUSKETAgent Logo"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
@@ -33,7 +33,7 @@ export function Footer() {
                   }}
                 />
               </div>
-              <span className="font-heading" style={{ fontWeight: 800, fontSize: '1.1rem', color: 'white' }}>KasiBusket</span>
+              <span className="font-heading" style={{ fontWeight: 800, fontSize: '1.1rem', color: 'white' }}>KASIBUSKETAgent</span>
             </div>
             <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.65)', lineHeight: 1.7, margin: '0 0 1rem' }}>
               SA's leading kasi delivery platform. Empowering township entrepreneurs across all 9 provinces.
@@ -74,7 +74,7 @@ export function Footer() {
               <button style={{ padding: '0.55rem 0.9rem', background: '#f59e0b', border: 'none', borderRadius: '0 0.65rem 0.65rem 0', cursor: 'pointer', color: '#1a0e00', fontWeight: 700, fontSize: '0.8rem' }}>Go</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-              {[{ icon: <MapPin size={12}/>, text: 'All 9 SA Provinces' }, { icon: <Phone size={12}/>, text: '+27 80 000 KASI' }, { icon: <Mail size={12}/>, text: 'hello@kasibusket.co.za' }].map(item => (
+              {[{ icon: <MapPin size={12} />, text: 'All 9 SA Provinces' }, { icon: <Phone size={12} />, text: '+27 80 000 KASI' }, { icon: <Mail size={12} />, text: 'hello@kasibusketagent.co.za' }].map(item => (
                 <div key={item.text} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'rgba(255,255,255,0.65)', fontSize: '0.78rem' }}>
                   <span style={{ color: '#f59e0b' }}>{item.icon}</span>
                   {item.text}
@@ -85,7 +85,7 @@ export function Footer() {
         </div>
         {/* Bottom bar */}
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.75rem', margin: 0 }}>© 2025 KasiBusket. All rights reserved. Powered by Huawei Cloud.</p>
+          <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.75rem', margin: 0 }}>© 2025 KASIBUSKETAgent. All rights reserved. Powered by Huawei Cloud.</p>
           <div style={{ display: 'flex', gap: '1.25rem' }}>
             {['Privacy Policy', 'Terms of Service', 'Cookie Policy'].map(link => (
               <a key={link} href="#" style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.72rem', textDecoration: 'none', transition: 'color 0.2s' }}

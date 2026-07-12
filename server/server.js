@@ -1,0 +1,230 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import dotenv from 'dotenv';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import Database from 'better-sqlite3';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '..', '.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
+
+const app = express();
+const port = process.env.PORT || 4000;
+const authRequired = process.env.AUTH_REQUIRED !== 'false';
+const jwtSecret = process.env.JWT_SECRET || 'development-secret-change-me';
+const jwtTtl = process.env.JWT_TTL || '7d';
+const geminiApiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '';
+const geminiModel = process.env.GEMINI_MODEL || process.env.VITE_GEMINI_MODEL || 'gemini-2.0-flash';
+
+const dataDir = path.resolve(__dirname, 'data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const dbPath = process.env.DB_PATH || path.resolve(dataDir, 'kasibusket.db');
+const db = new Database(dbPath);
+
+db.prepare(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )
+`).run();
+
+const hashPassword = (password) => bcrypt.hashSync(password, 12);
+const comparePassword = (password, hash) => bcrypt.compareSync(password, hash);
+const signToken = (user) => jwt.sign({ sub: user.id, username: user.username, role: user.role }, jwtSecret, { expiresIn: jwtTtl });
+const verifyToken = (token) => jwt.verify(token, jwtSecret);
+const sanitizeUser = (user) => ({ id: user.id, username: user.username, role: user.role, created_at: user.created_at });
+
+const authenticate = (req, res, next) => {
+  if (!authRequired) {
+    return next();
+  }
+
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+
+  if (!token) {
+    return res.status(401).json({ error: 'Authentication token is required.' });
+  }
+
+  try {
+    req.user = verifyToken(token);
+    next();
+  } catch (error) {
+    return res.status(401).json({ error: 'Invalid or expired token.' });
+  }
+};
+
+const callGemini = async (messages) => {
+  if (!geminiApiKey) {
+    return null;
+  }
+
+  const prompt = Array.isArray(messages)
+    ? messages.map((message) => `${message.role}: ${message.content}`).join('\n')
+    : String(messages || '');
+
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }]
+    })
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || 'Gemini request failed');
+  }
+
+  const text = data?.candidates?.[0]?.content?.parts?.map((part) => part.text).join('') || '';
+  return text;
+};
+
+const callHuawei = async (messages, modelOverride) => {
+  const token = process.env.VITE_HUAWEI_API_TOKEN;
+  const baseUrl = process.env.VITE_HUAWEI_API_BASE_URL || 'https://api-ap-southeast-1.modelarts-maas.com/openai/v1';
+
+  if (!token) {
+    return null;
+  }
+
+  const response = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      'api-key': token,
+      'x-api-key': token
+    },
+    body: JSON.stringify({
+      model: modelOverride || process.env.VITE_HUAWEI_API_MODEL || 'glm-5',
+      messages,
+      temperature: 0.3,
+      max_tokens: 400
+    })
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || 'Upstream Huawei request failed');
+  }
+
+  return data?.choices?.[0]?.message?.content || '';
+};
+
+app.use(helmet());
+app.use(cors({ origin: true }));
+app.use(express.json({ limit: '2mb' }));
+
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+app.use(limiter);
+
+app.get('/health', (_req, res) => {
+  res.json({ ok: true, service: 'KasiBusket backend', timestamp: new Date().toISOString(), authRequired });
+});
+
+app.post('/api/auth/register', (req, res) => {
+  const username = (req.body?.username || '').trim().toLowerCase();
+  const password = (req.body?.password || '').trim();
+
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Username and password are required.' });
+  }
+
+  const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+  if (existing) {
+    return res.status(409).json({ error: 'That username is already taken.' });
+  }
+
+  const passwordHash = hashPassword(password);
+  const result = db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)').run(username, passwordHash, 'user');
+  const user = db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ?').get(result.lastInsertRowid);
+  const token = signToken(user);
+
+  res.status(201).json({ token, user: sanitizeUser(user) });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const username = (req.body?.username || '').trim().toLowerCase();
+  const password = (req.body?.password || '').trim();
+
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Username and password are required.' });
+  }
+
+  const user = db.prepare('SELECT id, username, role, password_hash, created_at FROM users WHERE username = ?').get(username);
+  if (!user || !comparePassword(password, user.password_hash)) {
+    return res.status(401).json({ error: 'Invalid username or password.' });
+  }
+
+  const token = signToken(user);
+  res.json({ token, user: sanitizeUser(user) });
+});
+
+app.get('/api/auth/me', authenticate, (req, res) => {
+  res.json({ user: req.user });
+});
+
+app.post('/api/ai/chat', authenticate, async (req, res) => {
+  try {
+    const messages = req.body?.messages || [{ role: 'user', content: 'Hello from KasiBusket' }];
+    const model = req.body?.model || process.env.VITE_HUAWEI_API_MODEL || 'glm-5';
+
+    let content = '';
+    if (geminiApiKey) {
+      content = await callGemini(messages);
+    } else {
+      content = await callHuawei(messages, model);
+    }
+
+    if (!content) {
+      return res.status(502).json({ error: 'No AI provider responded successfully.' });
+    }
+
+    res.json({
+      provider: geminiApiKey ? 'gemini' : 'huawei',
+      model: geminiApiKey ? geminiModel : model,
+      choices: [{ message: { role: 'assistant', content } }]
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Server error', details: error.message });
+  }
+});
+
+app.get('/api/config', (_req, res) => {
+  res.json({
+    geminiConfigured: Boolean(geminiApiKey),
+    huaweiConfigured: Boolean(process.env.VITE_HUAWEI_API_TOKEN),
+    authRequired,
+    databasePath: dbPath
+  });
+});
+
+app.use(express.static(path.join(__dirname, '..', 'dist')));
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'dist', 'index.html'));
+});
+
+app.listen(port, () => {
+  console.log(`KasiBusket backend is running on http://localhost:${port}`);
+  console.log(`Auth is ${authRequired ? 'enabled' : 'disabled'} and the database is at ${dbPath}`);
+});

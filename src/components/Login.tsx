@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User, Owner } from '../types';
 import { toast } from 'sonner';
 import { SAIDValidator } from '../services/SAIDValidator';
@@ -19,7 +19,7 @@ const createDemoUser = (): User => ({
   username: 'test',
   password: 'demo123',
   fullName: 'Demo User',
-  email: 'demo@kasibusket.co.za',
+  email: 'demo@kasibusketagent.co.za',
   phoneNumber: '+27 71 000 0000',
   address: '123 Demo Street, Johannesburg',
   isSenior: false,
@@ -62,12 +62,85 @@ export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginP
   const [preferredLanguage, setPreferredLanguage] = useState('English');
   const [otp, setOtp] = useState('');
   const [showDemoCredentials, setShowDemoCredentials] = useState(false);
+  const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || '';
+
+  useEffect(() => {
+    if (!googleClientId) {
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      const google = (window as Window & { google?: { accounts?: { id?: { initialize: (config: any) => void; renderButton: (element: HTMLElement | null, options: any) => void } } } }).google;
+      google?.accounts?.id?.initialize({
+        client_id: googleClientId,
+        callback: handleGoogleCredentialResponse,
+        auto_select: false,
+        cancel_on_tap_outside: false,
+      });
+
+      const target = document.getElementById('google-signin-button');
+      if (target) {
+        google?.accounts?.id?.renderButton(target, { theme: 'outline', size: 'large', width: '100%' });
+      }
+    };
+
+    document.body.appendChild(script);
+    return () => {
+      script.remove();
+    };
+  }, [googleClientId]);
+
+  const decodeJwtPayload = (token: string) => {
+    try {
+      const payload = token.split('.')[1];
+      const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const decoded = atob(normalized);
+      return JSON.parse(decoded);
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const handleGoogleCredentialResponse = (response: { credential?: string }) => {
+    const payload = decodeJwtPayload(response.credential || '');
+    if (!payload?.email) {
+      toast.error('Google sign-in could not be completed.');
+      return;
+    }
+
+    const user: User = {
+      username: (payload.email || '').split('@')[0],
+      password: Math.random().toString(36).slice(2, 10),
+      fullName: payload.name || payload.email || 'Google User',
+      address: '',
+      phoneNumber: '',
+      email: payload.email,
+      isSenior: false,
+      hasDisability: false,
+      idNumber: '0000000000000',
+      preferredLanguage: 'English',
+      registeredAt: new Date(),
+      accountActive: true,
+      role: 'customer'
+    };
+
+    db.saveUser(user);
+    onLogin(user, null);
+    toast.success(`Welcome, ${user.fullName}!`);
+  };
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
+
+    const trimmedUsername = username.trim();
+    const trimmedPassword = password.trim();
     
     // Check for demo owner credentials FIRST
-    if (username === 'lydia_shop' && password === 'owner123') {
+    if (trimmedUsername === 'lydia_shop' && trimmedPassword === 'owner123') {
       const demoOwner = createDemoOwner();
       onLogin(null, demoOwner);
       toast.success('Welcome, Lydia! Welcome to your Owner Portal.');
@@ -75,32 +148,32 @@ export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginP
     }
     
     // Check for demo user credentials
-    if (username === 'test' && password === 'demo123') {
+    if (trimmedUsername === 'test' && trimmedPassword === 'demo123') {
       const demoUser = createDemoUser();
       onLogin(demoUser, null);
-      toast.success('Welcome, Demo User! Explore KasiBusket features.');
+      toast.success('Welcome, Demo User! Explore KASIBUSKETAgent features.');
       return;
     }
     
     // Check database for user
-    const dbUser = db.getUserByUsername(username) || db.getUserByEmail(username);
-    const dbOwner = db.getOwnerByUsername(username) || db.getOwnerByEmail(username);
+    const dbUser = db.getUserByUsername(trimmedUsername) || db.getUserByEmail(trimmedUsername);
+    const dbOwner = db.getOwnerByUsername(trimmedUsername) || db.getOwnerByEmail(trimmedUsername);
     
-    if (dbUser && verifyHash(dbUser.password || '', password)) {
+    if (dbUser && verifyHash(dbUser.password || '', trimmedPassword)) {
       onLogin(dbUser, null);
       toast.success(`Welcome back, ${dbUser.fullName}!`);
       return;
     }
     
-    if (dbOwner && verifyHash(dbOwner.password || '', password)) {
+    if (dbOwner && verifyHash(dbOwner.password || '', trimmedPassword)) {
       onLogin(null, dbOwner);
       toast.success(`Welcome back, ${dbOwner.fullName}!`);
       return;
     }
     
     // Check props arrays for user/owner (fallback)
-    const propUser = users.find(u => (u.username === username || u.email === username) && u.password === password);
-    const propOwner = owners.find(o => (o.username === username || o.email === username) && o.password === password);
+    const propUser = users.find(u => (u.username === trimmedUsername || u.email === trimmedUsername) && u.password === trimmedPassword);
+    const propOwner = owners.find(o => (o.username === trimmedUsername || o.email === trimmedUsername) && o.password === trimmedPassword);
     
     if (propUser) {
       onLogin(propUser, null);
@@ -154,14 +227,14 @@ export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginP
       };
       db.saveUser(newUser);
       onLogin(newUser, null);
-      toast.success('Registration successful! Welcome to KasiBusket.');
+      toast.success('Registration successful! Welcome to KASIBUSKETAgent.');
     } else { toast.error('Invalid OTP. Please try again or use 123456.'); }
   };
 
   const handleDemoLogin = () => {
     const demoUser = createDemoUser();
     onLogin(demoUser, null);
-    toast.success('Welcome, Demo User! Explore KasiBusket features.');
+    toast.success('Welcome, Demo User! Explore KASIBUSKETAgent features.');
   };
 
   const handleOwnerDemoLogin = () => {
@@ -253,12 +326,12 @@ export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginP
             }}>
               <img 
                 src="https://i.pinimg.com/736x/29/b3/db/29b3db40387d3b7f5b7f687c8d46505d.jpg"
-                alt="KasiBusket Logo"
+                alt="KASIBUSKETAgent Logo"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                   const parent = e.currentTarget.parentElement;
-                  if (parent) parent.innerHTML = '<span style="font-size: 1.5rem;">🛒</span>';
+                  if (parent) parent.innerHTML = '<span style="font-size: 1.5rem;">📚</span>';
                 }}
               />
             </div>
@@ -269,7 +342,7 @@ export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginP
               color: '#0d1f0e', 
               margin: '0 0 0.25rem' 
             }}>
-              KasiBusket
+              KASIBUSKETAgent
             </h1>
             <p style={{ color: '#5a6b50', fontSize: '0.8rem', margin: 0 }}>
               {isRegistering ? 'Create your account' : 'Sign in to continue'}
@@ -277,6 +350,16 @@ export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginP
           </div>
 
           <div style={{ padding: '1.75rem' }}>
+            {googleClientId ? (
+              <div style={{ marginBottom: '0.75rem' }}>
+                <div id="google-signin-button" />
+              </div>
+            ) : (
+              <div style={{ marginBottom: '0.75rem', padding: '0.75rem', borderRadius: '0.75rem', background: '#fef3c7', color: '#92400e', fontSize: '0.8rem' }}>
+                Google sign-in is not configured yet. Add a Google OAuth client ID to continue with Google authentication.
+              </div>
+            )}
+
             {/* Owner Demo Login Button */}
             <button
               type="button"
@@ -392,6 +475,10 @@ export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginP
               </svg>
               Continue with Google
             </button>
+
+            <div style={{ marginBottom: '1rem', padding: '0.75rem 0.9rem', borderRadius: '0.75rem', background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: '0.8rem', lineHeight: 1.5 }}>
+              Demo access is ready: <strong>test / demo123</strong> or <strong>lydia_shop / owner123</strong>.
+            </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
               <div style={{ flex: 1, height: '1px', background: '#dde8d5' }} />

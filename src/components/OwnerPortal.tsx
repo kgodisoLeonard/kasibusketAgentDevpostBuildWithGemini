@@ -13,6 +13,7 @@ import { DeliveryRouteOptimizer } from './DeliveryRouteOptimizer';
 import { EnvironmentalImpactDashboard } from './EnvironmentalImpactDashboard';
 import { SecurityDashboard } from './SecurityDashboard';
 import { publicAnonKey, supabaseUrl } from '../utils/supabase/info';
+import { AIAgentPortal } from './owner/AIAgentPortal';
 
 interface OwnerPortalProps {
   owner: Owner;
@@ -36,6 +37,7 @@ const TABS = [
   { id: 'security', label: 'Security', icon: '🔐' },
   { id: 'credit', label: 'Credit', icon: '💳' },
   { id: 'disability', label: 'Disability', icon: '♿' },
+  { id: 'ai_agent', label: '🤖 AI Agent', icon: '🧠' },
 ];
 
 export function OwnerPortal({ owner, shop, products, drivers, users, combos, orders, addCombo, onLogout }: OwnerPortalProps) {
@@ -57,7 +59,7 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
             <span style={{ fontWeight: 600 }}>Huawei Cloud</span>
             <span style={{ background: '#10b981', padding: '0.1rem 0.4rem', borderRadius: '9999px', fontSize: '0.6rem', fontWeight: 700, color: 'white' }}>Operational</span>
           </div>
-          
+
           {/* Region with latency */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'rgba(255,255,255,0.08)', padding: '0.2rem 0.6rem', borderRadius: '9999px' }}>
             <span>🌍</span>
@@ -67,7 +69,7 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
             <span>•</span>
             <span>{new Date().toLocaleTimeString()}</span>
           </div>
-          
+
           {/* Scrollable service chips container */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', overflowX: 'auto', flex: 1, scrollbarWidth: 'thin', msOverflowStyle: 'none' }}>
             {/* Always visible core services */}
@@ -83,7 +85,7 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
             <div style={{ background: 'rgba(16, 185, 129, 0.2)', padding: '0.2rem 0.5rem', borderRadius: '9999px', display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
               <span>📱</span> <span>SMS Service</span> <span style={{ color: '#10b981' }}>✓</span>
             </div>
-            
+
             {/* Additional services that might overflow - shown inline and will scroll */}
             <div style={{ background: 'rgba(16, 185, 129, 0.15)', padding: '0.2rem 0.5rem', borderRadius: '9999px', display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
               <span>🚀</span> <span>FunctionGraph</span> <span style={{ color: '#10b981' }}>✓</span>
@@ -103,9 +105,9 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
             <div style={{ background: 'rgba(16, 185, 129, 0.15)', padding: '0.2rem 0.5rem', borderRadius: '9999px', display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
               <span>🗄️</span> <span>EVS</span> <span style={{ color: '#10b981' }}>✓</span>
             </div>
-            
+
             {/* View more button - appears when screen is small or as a hint */}
-            <button 
+            <button
               onClick={() => toast.info('All 12 Huawei Cloud services are operational')}
               style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '9999px', padding: '0.2rem 0.6rem', fontSize: '0.65rem', fontWeight: 500, color: '#a5b4fc', cursor: 'pointer', whiteSpace: 'nowrap' }}
             >
@@ -119,21 +121,21 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
       <header className="spaza-header" style={{ background: '#226b2a', padding: '1rem 1.5rem', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ 
-              width: '2.5rem', 
-              height: '2.5rem', 
-              background: 'white', 
-              borderRadius: '0.75rem', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              fontSize: '1.1rem', 
+            <div style={{
+              width: '2.5rem',
+              height: '2.5rem',
+              background: 'white',
+              borderRadius: '0.75rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.1rem',
               border: '1.5px solid rgba(255,255,255,0.3)',
               overflow: 'hidden'
             }}>
-              <img 
+              <img
                 src="https://i.pinimg.com/736x/29/b3/db/29b3db40387d3b7f5b7f687c8d46505d.jpg"
-                alt="KasiBusket Logo"
+                alt="KASIBUSKETAgent Logo"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
@@ -146,7 +148,7 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
               />
             </div>
             <div>
-              <div className="font-heading" style={{ fontWeight: 800, fontSize: '1.1rem', color: 'white', lineHeight: 1.1 }}>KasiBusket Owner Portal</div>
+              <div className="font-heading" style={{ fontWeight: 800, fontSize: '1.1rem', color: 'white', lineHeight: 1.1 }}>KASIBUSKETAgent Owner Portal</div>
               <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.65)' }}>
                 {owner.fullName} • {shop?.shopName || 'No shop'} • {shop?.location || ''}
               </div>
@@ -158,23 +160,23 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
               onChange={e => { const l = e.target.value; setLanguage(l); db.updateOwner(owner.username, { preferredLanguage: l }); toast.info(`Language: ${l}`); }}
               style={{ background: 'rgba(255,255,255,0.15)', border: '1.5px solid rgba(255,255,255,0.25)', borderRadius: '0.6rem', color: 'white', padding: '0.35rem 0.7rem', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans, sans-serif', outline: 'none' }}
             >
-              {['English','isiZulu','isiXhosa','Afrikaans','Sepedi','Sesotho','Setswana','Tshivenda','Xitsonga'].map(l => <option key={l} value={l} style={{ color: '#0d1f0e' }}>{l}</option>)}
+              {['English', 'isiZulu', 'isiXhosa', 'Afrikaans', 'Sepedi', 'Sesotho', 'Setswana', 'Tshivenda', 'Xitsonga'].map(l => <option key={l} value={l} style={{ color: '#0d1f0e' }}>{l}</option>)}
             </select>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(255,255,255,0.15)', borderRadius: '9999px', padding: '0.3rem 0.8rem 0.3rem 0.35rem', border: '1.5px solid rgba(255,255,255,0.2)' }}>
               <div style={{ width: '1.6rem', height: '1.6rem', background: '#f59e0b', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.7rem', color: '#1a0e00' }}>{owner.fullName.charAt(0)}</div>
               <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'white' }}>{owner.fullName.split(' ')[0]}</span>
             </div>
-            <button 
-              onClick={onLogout} 
-              style={{ 
-                padding: '0.4rem 0.9rem', 
-                background: 'rgba(239,68,68,0.2)', 
-                border: '1.5px solid rgba(239,68,68,0.4)', 
-                borderRadius: '0.65rem', 
-                color: 'white', 
-                fontSize: '0.78rem', 
-                fontWeight: 600, 
-                cursor: 'pointer', 
+            <button
+              onClick={onLogout}
+              style={{
+                padding: '0.4rem 0.9rem',
+                background: 'rgba(239,68,68,0.2)',
+                border: '1.5px solid rgba(239,68,68,0.4)',
+                borderRadius: '0.65rem',
+                color: 'white',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                cursor: 'pointer',
                 transition: 'all 0.2s',
                 display: 'flex',
                 alignItems: 'center',
@@ -204,7 +206,7 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              style={{ 
+              style={{
                 flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
@@ -239,13 +241,14 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
           {activeTab === 'security' && <SecurityDashboard />}
           {activeTab === 'credit' && <CreditManagement users={users} />}
           {activeTab === 'disability' && <DisabilityManagement users={users} />}
+          {activeTab === 'ai_agent' && <AIAgentPortal owner={owner} />}
         </div>
       </main>
 
       {/* Footer */}
       <footer className="spaza-header" style={{ background: '#226b2a', marginTop: '3rem', padding: '1.5rem', textAlign: 'center' }}>
         <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '0.78rem', margin: 0 }}>
-          © 2025 KasiBusket — Owner Portal • Powered by Huawei Cloud
+          © 2025 KASIBUSKETAgent — Owner Portal • Powered by Huawei Cloud
         </p>
       </footer>
     </div>

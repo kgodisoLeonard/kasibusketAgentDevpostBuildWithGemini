@@ -1,5 +1,5 @@
 {
-      "name": "SpazaShop Page",
+      "name": "spazashop-page",
       "version": "0.1.0",
       "private": true,
       "dependencies": {
@@ -68,5 +68,19 @@
       "scripts": {
             "dev": "vite",
             "build": "vite build"
-      }
+      },
+      "description": "",
+      "main": "vite.config.js",
+      "repository": {
+            "type": "git",
+            "url": "git+https://github.com/TebogoSeopa20/KasiBusket.git"
+      },
+      "keywords": [],
+      "author": "",
+      "license": "ISC",
+      "type": "commonjs",
+      "bugs": {
+            "url": "https://github.com/TebogoSeopa20/KasiBusket/issues"
+      },
+      "homepage": "https://github.com/TebogoSeopa20/KasiBusket#readme"
 }

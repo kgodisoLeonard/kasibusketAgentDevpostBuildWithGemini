@@ -1,0 +1,17 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      AUTH_REQUIRED: "true"
+      JWT_SECRET: change-me-in-production
+      JWT_TTL: 7d
+      VITE_HUAWEI_API_TOKEN: ${VITE_HUAWEI_API_TOKEN:-}
+      VITE_HUAWEI_API_BASE_URL: ${VITE_HUAWEI_API_BASE_URL:-https://api-ap-southeast-1.modelarts-maas.com/openai/v1}
+      VITE_HUAWEI_API_MODEL: ${VITE_HUAWEI_API_MODEL:-glm-5}
+    volumes:
+      - ./server/data:/app/data

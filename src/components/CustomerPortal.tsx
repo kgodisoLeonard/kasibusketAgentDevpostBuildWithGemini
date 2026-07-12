@@ -47,7 +47,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
   const [selectedShopOwner, setSelectedShopOwner] = useState<string | null>(null);
   const [activeOrder, setActiveOrder] = useState<any>(null);
   const [language, setLanguage] = useState(user.preferredLanguage);
-  
+
   // Mock coordinates - in production, these would come from actual shop and customer data
   const [shopLocation] = useState<Coordinates>({ lat: -26.195, lng: 28.034 }); // Soweto example
   const [customerLocation] = useState<Coordinates>({ lat: -26.204, lng: 28.047 }); // Customer location
@@ -77,9 +77,9 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
     setCart(prev => {
       const existing = prev.find(item => item.product.name === product.name);
       if (existing) {
-        return prev.map(item => 
-          item.product.name === product.name 
-            ? { ...item, quantity: item.quantity + quantity } 
+        return prev.map(item =>
+          item.product.name === product.name
+            ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
@@ -92,28 +92,28 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
     setCart(prev => prev.filter(item => item.product.name !== productName));
     toast.info(`${productName} removed from cart`);
   };
-  
+
   const updateQuantity = (productName: string, quantity: number) => {
     if (quantity <= 0) {
       removeFromCart(productName);
     } else {
-      setCart(prev => prev.map(item => 
-        item.product.name === productName 
-          ? { ...item, quantity } 
+      setCart(prev => prev.map(item =>
+        item.product.name === productName
+          ? { ...item, quantity }
           : item
       ));
     }
   };
-  
+
   const clearCart = (orderFromCart?: any) => {
     if (cart.length === 0 && !orderFromCart) {
       toast.error('Cart is empty');
       return;
     }
-    
+
     // Create order in the format expected by App.tsx
     let newOrder: any;
-    
+
     if (orderFromCart) {
       // Convert the order from ShoppingCart to the format App.tsx expects
       newOrder = {
@@ -162,11 +162,11 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
         timestamp: new Date().toISOString()
       };
     }
-    
+
     console.log('Placing order:', newOrder); // Debug log
-    
+
     setActiveOrder(newOrder);
-    
+
     // Call onPlaceOrder safely
     try {
       onPlaceOrder(newOrder);
@@ -178,14 +178,14 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
       toast.error('Error placing order. Please try again.');
     }
   };
-  
-  const handleViewShopProducts = (shopOwnerUsername: string) => { 
-    setSelectedShopOwner(shopOwnerUsername); 
-    setActiveTab('products'); 
+
+  const handleViewShopProducts = (shopOwnerUsername: string) => {
+    setSelectedShopOwner(shopOwnerUsername);
+    setActiveTab('products');
   };
 
   const handleDeliveryComplete = () => {
-    toast.success('Delivery completed! Thank you for shopping with KasiBusket!');
+    toast.success('Delivery completed! Thank you for shopping with KASIBUSKETAgent!');
     setActiveOrder(null);
     setActiveTab('shops');
   };
@@ -211,7 +211,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
     }
     return tabs;
   };
-  
+
   const currentShop = selectedShopOwner ? shops.find(s => s.ownerUsername === selectedShopOwner) : null;
   const orderDriver = getOrderDriver();
   const tabs = getTabs();
@@ -227,7 +227,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
             <span style={{ fontWeight: 600 }}>Huawei Cloud</span>
             <span style={{ background: '#10b981', padding: '0.1rem 0.4rem', borderRadius: '9999px', fontSize: '0.6rem', fontWeight: 700, color: 'white' }}>Operational</span>
           </div>
-          
+
           {/* Region with latency */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'rgba(255,255,255,0.08)', padding: '0.2rem 0.6rem', borderRadius: '9999px' }}>
             <span>🌍</span>
@@ -237,7 +237,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
             <span>•</span>
             <span>21:10:40</span>
           </div>
-          
+
           {/* Scrollable service chips container */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', overflowX: 'auto', flex: 1, scrollbarWidth: 'thin', msOverflowStyle: 'none' }}>
             {/* Always visible core services */}
@@ -253,7 +253,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
             <div style={{ background: 'rgba(16, 185, 129, 0.2)', padding: '0.2rem 0.5rem', borderRadius: '9999px', display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
               <span>📱</span> <span>SMS Service</span> <span style={{ color: '#10b981' }}>✓</span>
             </div>
-            
+
             {/* Additional services that might overflow - shown inline and will scroll */}
             <div style={{ background: 'rgba(16, 185, 129, 0.15)', padding: '0.2rem 0.5rem', borderRadius: '9999px', display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
               <span>🚀</span> <span>FunctionGraph</span> <span style={{ color: '#10b981' }}>✓</span>
@@ -267,9 +267,9 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
             <div style={{ background: 'rgba(16, 185, 129, 0.15)', padding: '0.2rem 0.5rem', borderRadius: '9999px', display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
               <span>📊</span> <span>CES</span> <span style={{ color: '#10b981' }}>✓</span>
             </div>
-            
+
             {/* View more button - appears when screen is small or as a hint */}
-            <button 
+            <button
               onClick={() => toast.info('All 12 Huawei Cloud services are operational')}
               style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '9999px', padding: '0.2rem 0.6rem', fontSize: '0.65rem', fontWeight: 500, color: '#a5b4fc', cursor: 'pointer', whiteSpace: 'nowrap' }}
             >
@@ -284,19 +284,19 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
         <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
           {/* Brand */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ 
-              width: '2.5rem', 
-              height: '2.5rem', 
-              background: 'white', 
-              borderRadius: '0.75rem', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              fontSize: '1.1rem', 
+            <div style={{
+              width: '2.5rem',
+              height: '2.5rem',
+              background: 'white',
+              borderRadius: '0.75rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.1rem',
               border: '1.5px solid rgba(255,255,255,0.3)',
               overflow: 'hidden'
             }}>
-              <img 
+              <img
                 src="https://i.pinimg.com/736x/29/b3/db/29b3db40387d3b7f5b7f687c8d46505d.jpg"
                 alt="KasiBusket Logo"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -311,7 +311,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
               />
             </div>
             <div>
-              <div className="font-heading" style={{ fontWeight: 800, fontSize: '1.15rem', color: 'white', lineHeight: 1.1 }}>KasiBusket</div>
+              <div className="font-heading" style={{ fontWeight: 800, fontSize: '1.15rem', color: 'white', lineHeight: 1.1 }}>KASIBUSKETAgent</div>
               <div style={{ fontSize: '0.67rem', color: 'rgba(255,255,255,0.65)' }}>Welcome, {user.fullName}!</div>
             </div>
           </div>
@@ -322,7 +322,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
               onChange={e => { const l = e.target.value; setLanguage(l); db.updateUser(user.username, { preferredLanguage: l }); toast.info(`Language: ${l}`); }}
               style={{ background: 'rgba(255,255,255,0.15)', border: '1.5px solid rgba(255,255,255,0.25)', borderRadius: '0.6rem', color: 'white', padding: '0.35rem 0.7rem', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans, sans-serif', outline: 'none' }}
             >
-              {['English','isiZulu','isiXhosa','Afrikaans','Sepedi','Sesotho','Setswana','Tshivenda','Xitsonga'].map(l => <option key={l} value={l} style={{ color: '#0d1f0e' }}>{l}</option>)}
+              {['English', 'isiZulu', 'isiXhosa', 'Afrikaans', 'Sepedi', 'Sesotho', 'Setswana', 'Tshivenda', 'Xitsonga'].map(l => <option key={l} value={l} style={{ color: '#0d1f0e' }}>{l}</option>)}
             </select>
             <button
               onClick={() => setSeniorMode(s => !s)}
@@ -348,7 +348,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              style={{ 
+              style={{
                 flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
@@ -367,16 +367,16 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
               <span style={{ fontSize: '1.1rem' }}>{tab.icon}</span>
               <span>{tab.label}</span>
               {tab.id === 'cart' && cart.length > 0 && (
-                <span style={{ 
-                  background: '#f59e0b', 
-                  color: '#1a0e00', 
-                  fontSize: '0.7rem', 
-                  fontWeight: 800, 
-                  width: '1.2rem', 
-                  height: '1.2rem', 
-                  borderRadius: '50%', 
-                  display: 'inline-flex', 
-                  alignItems: 'center', 
+                <span style={{
+                  background: '#f59e0b',
+                  color: '#1a0e00',
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                  width: '1.2rem',
+                  height: '1.2rem',
+                  borderRadius: '50%',
+                  display: 'inline-flex',
+                  alignItems: 'center',
                   justifyContent: 'center',
                   marginLeft: '0.25rem'
                 }}>
@@ -394,43 +394,43 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
           {activeTab === 'shops' && (
             <AllShops shops={shops} onViewProducts={handleViewShopProducts} />
           )}
-          
+
           {activeTab === 'products' && (
-            <ProductCatalog 
-              products={products} 
-              combos={combos} 
-              onAddToCart={addToCart} 
-              seniorMode={seniorMode} 
-              language={language} 
-              selectedShop={currentShop?.shopName} 
-              onClearFilter={() => setSelectedShopOwner(null)} 
+            <ProductCatalog
+              products={products}
+              combos={combos}
+              onAddToCart={addToCart}
+              seniorMode={seniorMode}
+              language={language}
+              selectedShop={currentShop?.shopName}
+              onClearFilter={() => setSelectedShopOwner(null)}
             />
           )}
-          
+
           {activeTab === 'cart' && (
-            <ShoppingCart 
-              cart={cart} 
-              onRemoveFromCart={removeFromCart} 
-              onUpdateQuantity={updateQuantity} 
-              onClearCart={clearCart} 
-              user={user} 
+            <ShoppingCart
+              cart={cart}
+              onRemoveFromCart={removeFromCart}
+              onUpdateQuantity={updateQuantity}
+              onClearCart={clearCart}
+              user={user}
             />
           )}
-          
+
           {activeTab === 'credit' && <CreditAccount user={user} />}
-          
+
           {activeTab === 'gamification' && <GamificationPanel user={user} orders={orders} />}
-          
+
           {activeTab === 'ai' && <AIRecommendationEngine user={user} products={products} shops={shops} />}
-          
+
           {activeTab === 'blockchain' && <BlockchainCreditViewer user={user} />}
-          
+
           {activeTab === 'senior' && <SeniorQuickOrder products={products} onAddToCart={addToCart} />}
-          
+
           {activeTab === 'disability' && <DisabilitySupportComponent user={user} />}
-          
+
           {activeTab === 'properties' && <PropertyMarketplace />}
-          
+
           {/* Live Delivery Tracking - Correctly implemented */}
           {activeTab === 'tracking' && activeOrder && orderDriver && (
             <LiveDeliveryTracking
@@ -442,7 +442,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
               onDeliveryComplete={handleDeliveryComplete}
             />
           )}
-          
+
           {/* Show message when tracking tab is active but no order exists */}
           {activeTab === 'tracking' && !activeOrder && (
             <div className="bg-white rounded-lg shadow-md p-12 text-center">
@@ -457,7 +457,7 @@ export function CustomerPortal({ user, shops, products, drivers, combos, orders,
               </button>
             </div>
           )}
-          
+
           {/* Show loading state when tracking tab is active but driver not found */}
           {activeTab === 'tracking' && activeOrder && !orderDriver && (
             <div className="bg-white rounded-lg shadow-md p-12 text-center">

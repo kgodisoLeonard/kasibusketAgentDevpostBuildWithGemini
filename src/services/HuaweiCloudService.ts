@@ -27,15 +27,16 @@ export class HuaweiCloudService {
   private isConfigured: boolean = false;
 
   private constructor() {
-    // Default configuration - should be replaced with actual credentials
+    const envModelArtsEndpoint = (import.meta.env.VITE_HUAWEI_API_BASE_URL as string | undefined)?.trim();
+
     this.config = {
       region: 'af-south-1', // Africa (Johannesburg) region
-      projectId: 'YOUR_HUAWEI_PROJECT_ID',
-      accessKeyId: 'YOUR_ACCESS_KEY',
-      secretAccessKey: 'YOUR_SECRET_KEY',
-      obsEndpoint: 'https://obs.af-south-1.myhuaweicloud.com',
-      modelArtsEndpoint: 'https://modelarts.af-south-1.myhuaweicloud.com',
-      apiGatewayEndpoint: 'https://apig.af-south-1.myhuaweicloud.com'
+      projectId: (import.meta.env.VITE_HUAWEI_PROJECT_ID as string | undefined)?.trim() || 'YOUR_HUAWEI_PROJECT_ID',
+      accessKeyId: (import.meta.env.VITE_HUAWEI_ACCESS_KEY_ID as string | undefined)?.trim() || 'YOUR_ACCESS_KEY',
+      secretAccessKey: (import.meta.env.VITE_HUAWEI_SECRET_ACCESS_KEY as string | undefined)?.trim() || 'YOUR_SECRET_KEY',
+      obsEndpoint: (import.meta.env.VITE_HUAWEI_OBS_ENDPOINT as string | undefined)?.trim() || 'https://obs.af-south-1.myhuaweicloud.com',
+      modelArtsEndpoint: envModelArtsEndpoint || 'https://api-ap-southeast-1.modelarts-maas.com/openai/v1',
+      apiGatewayEndpoint: (import.meta.env.VITE_HUAWEI_API_GATEWAY_ENDPOINT as string | undefined)?.trim() || 'https://apig.af-south-1.myhuaweicloud.com'
     };
   }
 
@@ -50,6 +51,59 @@ export class HuaweiCloudService {
     this.config = { ...this.config, ...config };
     this.isConfigured = true;
     console.log('âœ… Huawei Cloud Service configured for region:', this.config.region);
+  }
+
+  private getRemoteAiConfig() {
+    const proxyBaseUrl = (import.meta.env.VITE_BACKEND_PROXY_URL as string | undefined)?.trim() || 'http://localhost:4000';
+    const apiBaseUrl = (import.meta.env.VITE_HUAWEI_API_BASE_URL as string | undefined)?.trim() || this.config.modelArtsEndpoint;
+    const anthropicBaseUrl = (import.meta.env.VITE_HUAWEI_ANTHROPIC_API_BASE_URL as string | undefined)?.trim() || 'https://api-ap-southeast-1.modelarts-maas.com/anthropic/v1/messages';
+    const apiToken = (import.meta.env.VITE_HUAWEI_API_TOKEN as string | undefined)?.trim() || '';
+    const model = (import.meta.env.VITE_HUAWEI_API_MODEL as string | undefined)?.trim() || 'glm-5';
+    const fallbackModel = (import.meta.env.VITE_HUAWEI_API_FALLBACK_MODEL as string | undefined)?.trim() || 'deepseek-v4-flash';
+
+    return { proxyBaseUrl, apiBaseUrl, anthropicBaseUrl, apiToken, model, fallbackModel };
+  }
+
+  private async callRemoteAi(prompt: string, systemPrompt: string, modelOverride?: string): Promise<string | null> {
+    const { proxyBaseUrl, apiBaseUrl, anthropicBaseUrl, apiToken, model, fallbackModel } = this.getRemoteAiConfig();
+
+    if (!proxyBaseUrl) {
+      return null;
+    }
+
+    const modelsToTry = [modelOverride, model, fallbackModel, 'glm-5.1', 'deepseek-v4-pro'].filter(Boolean) as string[];
+
+    for (const candidateModel of modelsToTry) {
+      try {
+        const openAiResponse = await fetch(`${proxyBaseUrl.replace(/\/$/, '')}/api/ai/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: candidateModel,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: prompt }
+            ],
+            temperature: 0.3,
+            max_tokens: 400
+          })
+        });
+
+        if (openAiResponse.ok) {
+          const data = await openAiResponse.json();
+          const content = data?.choices?.[0]?.message?.content;
+          if (typeof content === 'string' && content.trim()) {
+            return content;
+          }
+        }
+      } catch (error) {
+        console.warn('Huawei proxy request error:', error);
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -130,12 +184,36 @@ export class HuaweiCloudService {
     confidence: number;
     extractedText: string;
   }> {
-    console.log('ðŸ¤– Huawei ModelArts: Analyzing receipt...');
+    console.log('🤖 Huawei ModelArts: Analyzing receipt...');
 
-    // Simulate ModelArts API call
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    const remoteReply = await this.callRemoteAi(
+      `Analyze the receipt image or receipt details provided at ${imageUrl}. Return a JSON object with storeName, staffName, purchaseDate, itemDescription, amount, confidence, extractedText.`,
+      'You are a receipt OCR and extraction assistant. Return strict JSON only.'
+    );
 
-    // Mock AI extraction with Huawei ModelArts
+    if (remoteReply) {
+      try {
+        const parsed = JSON.parse(remoteReply);
+        if (parsed && typeof parsed === 'object') {
+          const result = {
+            storeName: String(parsed.storeName || 'Local Shop'),
+            staffName: String(parsed.staffName || 'Assistant'),
+            purchaseDate: String(parsed.purchaseDate || new Date().toISOString().slice(0, 10)),
+            itemDescription: String(parsed.itemDescription || 'Receipt item'),
+            amount: Number(parsed.amount || 0),
+            confidence: Number(parsed.confidence || 0.8),
+            extractedText: String(parsed.extractedText || remoteReply)
+          };
+          console.log('✅ ModelArts analysis complete:', result);
+          return result;
+        }
+      } catch (error) {
+        console.warn('Failed to parse Huawei AI receipt response:', error);
+      }
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
     const result = {
       storeName: 'Shoprite Checkers Sandton',
       staffName: 'Nomsa Khumalo',
@@ -146,7 +224,7 @@ export class HuaweiCloudService {
       extractedText: 'SHOPRITE CHECKERS\nSandton City\nCashier: Nomsa Khumalo\nDate: 28/02/2026\nSamsung 55" Smart TV\nAmount: R8,999.99'
     };
 
-    console.log('âœ… ModelArts analysis complete:', result);
+    console.log('✅ ModelArts analysis complete:', result);
     return result;
   }
 
@@ -166,7 +244,31 @@ export class HuaweiCloudService {
       reason: string;
     }>;
   }> {
-    console.log('ðŸŽ¯ Huawei ModelArts: Generating product recommendations...');
+    console.log('🤖 Huawei ModelArts: Generating product recommendations...');
+
+    const remoteReply = await this.callRemoteAi(
+      `Generate 3 personalized product recommendations for user ${userId} with purchase history ${JSON.stringify(purchaseHistory.slice(0, 5))} and preferences ${JSON.stringify(preferences || {})}. Return JSON array with productName, category, confidence, reason.`,
+      'You are a retail recommendation assistant. Return strict JSON only.'
+    );
+
+    if (remoteReply) {
+      try {
+        const parsed = JSON.parse(remoteReply);
+        const recommendations = Array.isArray(parsed)
+          ? parsed.map((item: any) => ({
+              productName: String(item.productName || 'Recommended item'),
+              category: String(item.category || 'General'),
+              confidence: Number(item.confidence || 0.8),
+              reason: String(item.reason || 'Personalized suggestion')
+            }))
+          : [];
+        if (recommendations.length > 0) {
+          return { recommendations };
+        }
+      } catch (error) {
+        console.warn('Failed to parse Huawei AI recommendation response:', error);
+      }
+    }
 
     await new Promise(resolve => setTimeout(resolve, 1000));
 
@@ -207,9 +309,30 @@ export class HuaweiCloudService {
     confidence: number;
     factors: string[];
   }> {
-    console.log('ðŸ“Š Huawei ModelArts: Forecasting demand...');
+    console.log('📈 Huawei ModelArts: Forecasting demand...');
 
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    const remoteReply = await this.callRemoteAi(
+      `Forecast demand for ${productName} using historical data ${JSON.stringify(historicalData.slice(0, 8))}. Return JSON with nextWeekDemand, nextMonthDemand, confidence, factors.`,
+      'You are a demand forecasting assistant. Return strict JSON only.'
+    );
+
+    if (remoteReply) {
+      try {
+        const parsed = JSON.parse(remoteReply);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            nextWeekDemand: Number(parsed.nextWeekDemand || 0),
+            nextMonthDemand: Number(parsed.nextMonthDemand || 0),
+            confidence: Number(parsed.confidence || 0.8),
+            factors: Array.isArray(parsed.factors) ? parsed.factors.map(String) : []
+          };
+        }
+      } catch (error) {
+        console.warn('Failed to parse Huawei AI demand forecast response:', error);
+      }
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
 
     return {
       nextWeekDemand: 45,
@@ -243,7 +366,31 @@ export class HuaweiCloudService {
     };
     reasoning: string;
   }> {
-    console.log('ðŸ’° Huawei ModelArts: Optimizing price...');
+    console.log('💰 Huawei ModelArts: Optimizing price...');
+
+    const remoteReply = await this.callRemoteAi(
+      `Suggest a price adjustment for ${productName} with current price ${currentPrice}, competitor prices ${JSON.stringify(competitorPrices)}, and stock level ${stockLevel}. Return JSON with recommendedPrice, priceChange, expectedImpact {salesIncrease, revenueChange}, reasoning.`,
+      'You are a retail pricing assistant. Return strict JSON only.'
+    );
+
+    if (remoteReply) {
+      try {
+        const parsed = JSON.parse(remoteReply);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            recommendedPrice: Number(parsed.recommendedPrice || currentPrice),
+            priceChange: Number(parsed.priceChange || 0),
+            expectedImpact: {
+              salesIncrease: String(parsed.expectedImpact?.salesIncrease || '+10%'),
+              revenueChange: String(parsed.expectedImpact?.revenueChange || '+5%')
+            },
+            reasoning: String(parsed.reasoning || 'Price optimized based on market signals.')
+          };
+        }
+      } catch (error) {
+        console.warn('Failed to parse Huawei AI pricing response:', error);
+      }
+    }
 
     await new Promise(resolve => setTimeout(resolve, 1000));
 
