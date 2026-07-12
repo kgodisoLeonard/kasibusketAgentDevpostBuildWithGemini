@@ -24,6 +24,10 @@ const jwtSecret = process.env.JWT_SECRET || 'development-secret-change-me';
 const jwtTtl = process.env.JWT_TTL || '7d';
 const geminiApiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '';
 const geminiModel = process.env.GEMINI_MODEL || process.env.VITE_GEMINI_MODEL || 'gemini-2.0-flash';
+const huaweiApiToken = process.env.HUAWEI_API_TOKEN || process.env.VITE_HUAWEI_API_TOKEN || '';
+const huaweiApiBaseUrl = process.env.HUAWEI_API_BASE_URL || process.env.VITE_HUAWEI_API_BASE_URL || 'https://api-ap-southeast-1.modelarts-maas.com/openai/v1';
+const huaweiApiModel = process.env.HUAWEI_API_MODEL || process.env.VITE_HUAWEI_API_MODEL || 'glm-5';
+const huaweiFallbackModel = process.env.HUAWEI_API_FALLBACK_MODEL || process.env.VITE_HUAWEI_API_FALLBACK_MODEL || 'deepseek-v4-flash';
 
 const dataDir = path.resolve(__dirname, 'data');
 if (!fs.existsSync(dataDir)) {
@@ -142,8 +146,8 @@ const callGemini = async (messages) => {
 };
 
 const callHuawei = async (messages, modelOverride) => {
-  const token = process.env.VITE_HUAWEI_API_TOKEN;
-  const baseUrl = process.env.VITE_HUAWEI_API_BASE_URL || 'https://api-ap-southeast-1.modelarts-maas.com/openai/v1';
+  const token = huaweiApiToken;
+  const baseUrl = huaweiApiBaseUrl;
 
   if (!token) {
     return null;
@@ -158,7 +162,7 @@ const callHuawei = async (messages, modelOverride) => {
       'x-api-key': token
     },
     body: JSON.stringify({
-      model: modelOverride || process.env.VITE_HUAWEI_API_MODEL || 'glm-5',
+      model: modelOverride || huaweiApiModel || huaweiFallbackModel,
       messages,
       temperature: 0.3,
       max_tokens: 400
@@ -235,13 +239,27 @@ app.get('/api/auth/me', authenticate, (req, res) => {
 app.post('/api/ai/chat', authenticate, async (req, res) => {
   try {
     const messages = req.body?.messages || [{ role: 'user', content: 'Hello from KasiBusket' }];
-    const model = req.body?.model || process.env.VITE_HUAWEI_API_MODEL || 'glm-5';
+    const model = req.body?.model || huaweiApiModel || 'glm-5';
 
     let content = '';
-    if (geminiApiKey) {
-      content = await callGemini(messages);
-    } else {
-      content = await callHuawei(messages, model);
+    let provider = 'huawei';
+    try {
+      if (geminiApiKey) {
+        content = await callGemini(messages);
+        provider = 'gemini';
+      } else {
+        content = await callHuawei(messages, model);
+        provider = 'huawei';
+      }
+    } catch (error) {
+      const fallbackMessage = `The live Huawei endpoint is currently unavailable. The configured credentials were rejected with: ${error.message}`;
+      return res.json({
+        provider: 'huawei-fallback',
+        model: model,
+        choices: [{ message: { role: 'assistant', content: fallbackMessage } }],
+        fallback: true,
+        details: error.message
+      });
     }
 
     if (!content) {
@@ -249,7 +267,7 @@ app.post('/api/ai/chat', authenticate, async (req, res) => {
     }
 
     res.json({
-      provider: geminiApiKey ? 'gemini' : 'huawei',
+      provider,
       model: geminiApiKey ? geminiModel : model,
       choices: [{ message: { role: 'assistant', content } }]
     });
@@ -261,7 +279,7 @@ app.post('/api/ai/chat', authenticate, async (req, res) => {
 app.get('/api/config', (_req, res) => {
   res.json({
     geminiConfigured: Boolean(geminiApiKey),
-    huaweiConfigured: Boolean(process.env.VITE_HUAWEI_API_TOKEN),
+    huaweiConfigured: Boolean(huaweiApiToken),
     authRequired,
     databasePath: dbPath,
     databaseType: dbType

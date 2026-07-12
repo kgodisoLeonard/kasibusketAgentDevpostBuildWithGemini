@@ -347,6 +347,9 @@ export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginP
             <p style={{ color: '#5a6b50', fontSize: '0.8rem', margin: 0 }}>
               {isRegistering ? 'Create your account' : 'Sign in to continue'}
             </p>
+            <div style={{ marginTop: '0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.65rem', borderRadius: '999px', background: '#dcfce7', color: '#166534', fontSize: '0.72rem', fontWeight: 700 }}>
+              ✨ Gemini + Google Cloud
+            </div>
           </div>
 
           <div style={{ padding: '1.75rem' }}>
