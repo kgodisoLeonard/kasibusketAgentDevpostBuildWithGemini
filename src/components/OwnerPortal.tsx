@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Owner, SpazaShop, Product, DeliveryDriver, User, Combo, Order } from '../types';
 import { db } from '../services/DatabaseService';
 import { toast } from 'sonner';
@@ -47,6 +47,57 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
   const ownerShops = db.getShopsByOwner(owner.username);
   const shopsToUse = ownerShops?.length > 0 ? ownerShops : (shop ? [shop] : []);
   const selectedShop = shopsToUse[0] || shop;
+  const latestOrder = useMemo(() => orders?.[0] || null, [orders]);
+  const [invoiceEmail, setInvoiceEmail] = useState(owner?.email || '');
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
+  const [invoiceMessage, setInvoiceMessage] = useState('');
+
+  const handleInvoiceAction = async (mode: 'download' | 'email') => {
+    if (!latestOrder) {
+      toast.error('No recent order available to invoice.');
+      return;
+    }
+
+    setInvoiceBusy(true);
+    setInvoiceMessage('');
+    try {
+      const endpoint = mode === 'email' ? '/api/invoice/email' : '/api/invoice/generate';
+      const body = mode === 'email'
+        ? { recipientEmail: invoiceEmail || owner.email, order: latestOrder, owner, shop: selectedShop }
+        : { order: latestOrder, owner, shop: selectedShop };
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Invoice action failed.');
+      }
+
+      const data = await response.json();
+      if (mode === 'download') {
+        const newWindow = window.open('', '_blank', 'noopener,noreferrer');
+        if (newWindow) {
+          newWindow.document.write(data.html || '');
+          newWindow.document.close();
+          newWindow.print();
+        }
+        setInvoiceMessage(`Invoice ${data.invoiceNumber} ready to print.`);
+      } else {
+        const deliveryMode = data?.delivery?.mode === 'file' ? 'saved locally for review' : `sent to ${data.recipientEmail}`;
+        setInvoiceMessage(`Invoice prepared and ${deliveryMode}.`);
+      }
+      toast.success(mode === 'email' ? 'Invoice handled successfully.' : 'Invoice ready for download.');
+    } catch (error: any) {
+      setInvoiceMessage(error.message || 'Invoice action failed.');
+      toast.error(error.message || 'Invoice action failed.');
+    } finally {
+      setInvoiceBusy(false);
+    }
+  };
 
   return (
     <div style={{ minHeight: '100vh', background: '#f7f9f5', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
@@ -231,6 +282,29 @@ export function OwnerPortal({ owner, shop, products, drivers, users, combos, ord
 
       {/* Content */}
       <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '1.5rem 1rem' }}>
+        <div style={{ marginBottom: '1rem', padding: '1rem 1.1rem', borderRadius: '1rem', background: 'linear-gradient(135deg, #f0fdf4, #eefbf2)', border: '1px solid #bbf7d0' }}>
+          <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontWeight: 800, color: '#166534', marginBottom: '0.25rem' }}>Owner billing tools</div>
+              <div style={{ color: '#4b5563', fontSize: '0.92rem' }}>Download the latest invoice or send it to a customer email address.</div>
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                value={invoiceEmail}
+                onChange={(e) => setInvoiceEmail(e.target.value)}
+                placeholder="customer@email.com"
+                style={{ minWidth: '220px', padding: '0.6rem 0.8rem', borderRadius: '0.75rem', border: '1px solid #cbd5e1' }}
+              />
+              <button onClick={() => handleInvoiceAction('download')} disabled={invoiceBusy} style={{ padding: '0.6rem 0.95rem', borderRadius: '0.75rem', background: '#166534', color: 'white', border: 'none', cursor: 'pointer', fontWeight: 700 }}>
+                {invoiceBusy ? 'Working…' : 'Download Invoice'}
+              </button>
+              <button onClick={() => handleInvoiceAction('email')} disabled={invoiceBusy} style={{ padding: '0.6rem 0.95rem', borderRadius: '0.75rem', background: '#2563eb', color: 'white', border: 'none', cursor: 'pointer', fontWeight: 700 }}>
+                {invoiceBusy ? 'Working…' : 'Send via Email'}
+              </button>
+            </div>
+          </div>
+          {invoiceMessage && <div style={{ marginTop: '0.7rem', color: '#0f766e', fontWeight: 600 }}>{invoiceMessage}</div>}
+        </div>
         <div className="animate-slide-up">
           {activeTab === 'dashboard' && <OwnerDashboard shops={shopsToUse} products={products} drivers={drivers} orders={orders} />}
           {activeTab === 'products' && <ProductManagement shopId={selectedShop?.shopId || 'PENDING'} shopName={selectedShop?.shopName || ''} ownerUsername={owner.username} supabaseUrl={supabaseUrl} publicAnonKey={publicAnonKey} combos={combos.filter(c => c.productIds.some(id => products.find(p => p.name === id && p.shopOwner === owner.username)))} addCombo={addCombo} />}

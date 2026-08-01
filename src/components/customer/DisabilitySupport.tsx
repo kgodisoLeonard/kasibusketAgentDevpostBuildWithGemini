@@ -1,19 +1,22 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
+import { User } from '../../types';
 import { disabilitySupport } from '../../services/DisabilitySupport';
 
 interface DisabilitySupportProps {
-  username: string;
-  hasDisability: boolean;
+  user?: User;
+  username?: string;
+  hasDisability?: boolean;
 }
 
-export function DisabilitySupport({ username, hasDisability }: DisabilitySupportProps) {
+export function DisabilitySupport({ user, username, hasDisability }: DisabilitySupportProps) {
+  const activeUsername = username || user?.username || '';
   const [disabilityType, setDisabilityType] = useState('Visual Impairment');
   const [specialRequirements, setSpecialRequirements] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   
-  const profile = disabilitySupport.getDisabilityProfile(username);
+  const profile = disabilitySupport.getDisabilityProfile(activeUsername);
 
   const handleRegister = () => {
     if (!disabilityType) {
@@ -22,7 +25,7 @@ export function DisabilitySupport({ username, hasDisability }: DisabilitySupport
       return;
     }
 
-    disabilitySupport.registerDisability(username, disabilityType, specialRequirements);
+    disabilitySupport.registerDisability(activeUsername, disabilityType, specialRequirements);
     setShowSuccessModal(true);
   };
 
@@ -318,7 +321,7 @@ export function DisabilitySupport({ username, hasDisability }: DisabilitySupport
               </h3>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {disabilitySupport.getSpecialInstructions(username).map((instruction, index) => (
+              {disabilitySupport.getSpecialInstructions(activeUsername).map((instruction, index) => (
                 <div key={index} style={{ 
                   display: 'flex', 
                   alignItems: 'center', 

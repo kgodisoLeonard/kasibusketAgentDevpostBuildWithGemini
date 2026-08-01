@@ -44,7 +44,8 @@ const createDemoOwner = (): Owner => ({
   preferredLanguage: 'English',
   registeredAt: new Date(),
   accountActive: true,
-  role: 'owner'
+  role: 'owner',
+  ownedShops: ['shop-1']
 });
 
 export function Login({ onLogin, users, owners, onShowShopRegistration }: LoginProps) {

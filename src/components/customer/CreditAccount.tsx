@@ -1,13 +1,16 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
+import { User } from '../../types';
 import { creditManager } from '../../services/CreditManager';
 import { toast } from 'sonner';
 
 interface CreditAccountProps {
-  username: string;
+  user?: User;
+  username?: string;
 }
 
-export function CreditAccount({ username }: CreditAccountProps) {
-  const credit = creditManager.getCustomerCredit(username);
+export function CreditAccount({ user, username }: CreditAccountProps) {
+  const activeUsername = username || user?.username || '';
+  const credit = creditManager.getCustomerCredit(activeUsername);
   const [paymentAmount, setPaymentAmount] = useState('');
 
   if (!credit) {

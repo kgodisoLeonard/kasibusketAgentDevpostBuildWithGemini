@@ -8,8 +8,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import payfastRouter from './payfast.js';
+import stripeRouter from './stripe.js';
+import paystackRouter from './paystack.js';
+import ordersRouter from './orders.js';
 import Database from 'better-sqlite3';
 import pg from 'pg';
+import { buildInvoicePayload, generateInvoiceHtml } from './invoiceService.js';
+import { sendInvoiceEmail } from './mailService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -66,6 +72,39 @@ if (usePostgres) {
       username TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'user',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+}
+
+// --------------------------------------------------
+// Orders table – stores payment information
+// --------------------------------------------------
+if (usePostgres) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS orders (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER REFERENCES users(id),
+      amount TEXT NOT NULL,
+      item_name TEXT NOT NULL,
+      item_description TEXT,
+      paid BOOLEAN DEFAULT FALSE,
+      payment_gateway TEXT,
+      gateway_payment_id TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+} else {
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      amount TEXT NOT NULL,
+      item_name TEXT NOT NULL,
+      item_description TEXT,
+      paid INTEGER DEFAULT 0,
+      payment_gateway TEXT,
+      gateway_payment_id TEXT,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
@@ -188,6 +227,13 @@ const limiter = rateLimit({
   legacyHeaders: false
 });
 app.use(limiter);
+// Register payment routers
+app.use('/api/payfast', payfastRouter);
+app.use('/api/stripe', stripeRouter);
+app.use('/api/paystack', paystackRouter);
+app.use('/api/orders', ordersRouter);
+// PayFast payment routes
+app.use('/api/payfast', payfastRouter);
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'KasiBusket backend', timestamp: new Date().toISOString(), authRequired });
@@ -286,6 +332,53 @@ app.get('/api/config', (_req, res) => {
   });
 });
 
+app.post('/api/invoice/generate', (req, res) => {
+  try {
+    const payload = buildInvoicePayload({
+      order: req.body?.order || {},
+      owner: req.body?.owner || {},
+      shop: req.body?.shop || {}
+    });
+
+    res.json({
+      invoiceNumber: payload.invoiceNumber,
+      html: generateInvoiceHtml(payload),
+      payload
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Failed to generate invoice.' });
+  }
+});
+
+app.post('/api/invoice/email', async (req, res) => {
+  try {
+    const { recipientEmail, order, owner, shop } = req.body || {};
+    if (!recipientEmail) {
+      return res.status(400).json({ error: 'Recipient email is required.' });
+    }
+
+    const payload = buildInvoicePayload({ order, owner, shop });
+    const html = generateInvoiceHtml(payload);
+    const subject = `Invoice ${payload.invoiceNumber}`;
+    const result = await sendInvoiceEmail({
+      to: recipientEmail,
+      subject,
+      html,
+      from: owner?.email ? `KasiBusket <${owner.email}>` : undefined
+    });
+
+    res.json({
+      ok: true,
+      message: `Invoice ${payload.invoiceNumber} sent to ${recipientEmail}`,
+      subject,
+      recipientEmail,
+      delivery: result
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Failed to send invoice email.' });
+  }
+});
+
 app.use(express.static(path.join(__dirname, '..', 'dist')));
 app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, '..', 'dist', 'index.html'));
@@ -295,3 +388,6 @@ app.listen(port, () => {
   console.log(`KasiBusket backend is running on http://localhost:${port}`);
   console.log(`Auth is ${authRequired ? 'enabled' : 'disabled'} and the database is using ${dbType}`);
 });
+
+// Export DB and flag for other modules
+export { db, usePostgres };

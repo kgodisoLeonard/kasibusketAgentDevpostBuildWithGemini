@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -16,15 +16,21 @@ import {
   Crown,
   Sparkles
 } from 'lucide-react';
+import { User, Order } from '../../types';
 import { gamificationService, UserPoints, Challenge, Reward, LeaderboardEntry } from '../../services/GamificationService';
 import { toast } from 'sonner';
 
 interface GamificationPanelProps {
-  username: string;
-  fullName: string;
+  user?: User;
+  username?: string;
+  fullName?: string;
+  orders?: Order[];
 }
 
-export function GamificationPanel({ username, fullName }: GamificationPanelProps) {
+export function GamificationPanel({ user, username, fullName }: GamificationPanelProps) {
+  const activeUsername = username || user?.username || '';
+  const activeFullName = fullName || user?.fullName || activeUsername;
+
   const [userPoints, setUserPoints] = useState<UserPoints | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
@@ -33,11 +39,11 @@ export function GamificationPanel({ username, fullName }: GamificationPanelProps
 
   useEffect(() => {
     loadGamificationData();
-  }, [username]);
+  }, [activeUsername]);
 
   const loadGamificationData = () => {
-    const points = gamificationService.getUserPoints(username);
-    const activeChallenges = gamificationService.getChallenges(username);
+    const points = gamificationService.getUserPoints(activeUsername);
+    const activeChallenges = gamificationService.getChallenges(activeUsername);
     const availableRewards = gamificationService.getAvailableRewards();
     const board = gamificationService.getLeaderboard(10);
 
@@ -48,7 +54,7 @@ export function GamificationPanel({ username, fullName }: GamificationPanelProps
   };
 
   const handleRedeemReward = (rewardId: string) => {
-    const result = gamificationService.redeemReward(username, rewardId);
+    const result = gamificationService.redeemReward(activeUsername, rewardId);
     
     if (result.success) {
       toast.success(result.message, {
@@ -142,7 +148,7 @@ export function GamificationPanel({ username, fullName }: GamificationPanelProps
                 </div>
               </div>
               <div>
-                <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#0d1f0e' }}>{fullName}</h2>
+                <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#0d1f0e' }}>{activeFullName}</h2>
                 <p style={{ fontSize: '0.85rem', color: '#5a6b50', margin: '4px 0 0' }}>Level {userPoints.level} Member</p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
                   {userPoints.streak > 0 && (

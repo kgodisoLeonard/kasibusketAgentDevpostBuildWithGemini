@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Product, SpazaShop } from '../../types';
 import { Plus, AlertCircle, Package, TrendingUp, TrendingDown } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
@@ -98,7 +98,7 @@ export function StockManagement({ shop, products, onStockUpdate }: StockManageme
               </h2>
             </div>
             <p style={{ fontSize: '0.85rem', color: '#5a6b50', margin: 0 }}>
-              {shop.name} • Manage your inventory levels
+              {shop.shopName || shop.name} • Manage your inventory levels
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem' }}>

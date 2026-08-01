@@ -1,4 +1,4 @@
-﻿/**
+/**
  * AI Recommendation Engine
  * Powered by Huawei ModelArts for personalized product recommendations
  */
@@ -6,10 +6,13 @@
 import React, { useState, useEffect } from 'react';
 import { Star, ShoppingCart, Truck } from 'lucide-react';
 import { huaweiCloud } from '../services/HuaweiCloudService';
-import { Product } from '../types';
+import { Product, User, SpazaShop } from '../types';
 
 interface AIRecommendationEngineProps {
-  username: string;
+  user?: User;
+  username?: string;
+  products?: Product[];
+  shops?: SpazaShop[];
   currentProduct?: Product;
   purchaseHistory?: any[];
   onAddToCart?: (product: any, quantity: number) => void;
@@ -142,11 +145,13 @@ const getAllProducts = (): Recommendation[] => {
 };
 
 export function AIRecommendationEngine({
+  user,
   username,
   currentProduct,
   purchaseHistory = [],
   onAddToCart
 }: AIRecommendationEngineProps) {
+  const activeUsername = username || user?.username || '';
   const [allRecommendations, setAllRecommendations] = useState<Recommendation[]>([]);
   const [displayedRecommendations, setDisplayedRecommendations] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -157,7 +162,7 @@ export function AIRecommendationEngine({
 
   useEffect(() => {
     loadRecommendations();
-  }, [username, currentProduct]);
+  }, [activeUsername, currentProduct]);
 
   const loadRecommendations = async () => {
     setLoading(true);
@@ -167,10 +172,10 @@ export function AIRecommendationEngine({
     
     try {
       await huaweiCloud.logAnalyticsEvent('view_ai_recommendations', {
-        username,
+        username: activeUsername,
         currentProduct: currentProduct?.name,
         timestamp: new Date().toISOString()
-      }, username);
+      }, activeUsername);
 
       // Get all products
       const allProducts = getAllProducts();

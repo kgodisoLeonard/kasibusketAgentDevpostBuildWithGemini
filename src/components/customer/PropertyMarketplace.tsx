@@ -1,23 +1,30 @@
-﻿import React, { useState, useEffect } from 'react';
-import { PropertyListing } from '../../types';
+import React, { useState, useEffect } from 'react';
+import { PropertyListing, User } from '../../types';
 import { propertyVerificationService } from '../../services/PropertyVerificationService';
 import { toast } from 'sonner';
 
 interface PropertyMarketplaceProps {
-  username: string;
-  userIdNumber: string;
-  userLocation: string;
-  userProvince: string;
-  userPhone: string;
+  user?: User;
+  username?: string;
+  userIdNumber?: string;
+  userLocation?: string;
+  userProvince?: string;
+  userPhone?: string;
 }
 
 export function PropertyMarketplace({ 
+  user,
   username, 
   userIdNumber, 
   userLocation, 
   userProvince, 
   userPhone 
-}: PropertyMarketplaceProps) {
+}: PropertyMarketplaceProps = {}) {
+  const activeUsername = username || user?.username || 'Guest';
+  const activeIdNumber = userIdNumber || user?.idNumber || '0000000000000';
+  const activeLocation = userLocation || user?.address || 'Soweto';
+  const activeProvince = userProvince || 'Gauteng';
+  const activePhone = userPhone || user?.phoneNumber || '+27 71 000 0000';
   const [activeTab, setActiveTab] = useState<'browse' | 'sell'>('browse');
   const [listings, setListings] = useState<PropertyListing[]>([]);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -80,7 +87,7 @@ export function PropertyMarketplace({
       
       const verification = await propertyVerificationService.verifyPropertyListing(
         receiptUrl,
-        userIdNumber
+        activeIdNumber
       );
 
       const verificationScore = propertyVerificationService.calculateVerificationScore(verification);
@@ -90,8 +97,8 @@ export function PropertyMarketplace({
 
       const newListing: PropertyListing = {
         id: `PROP-${Date.now()}`,
-        sellerUsername: username,
-        sellerName: username,
+        sellerUsername: activeUsername,
+        sellerName: activeUsername,
         propertyType: sellForm.propertyType,
         itemName: sellForm.itemName,
         description: sellForm.description,
@@ -108,9 +115,9 @@ export function PropertyMarketplace({
           : `Manual review required. Verification score: ${verificationScore}%`,
         homeAffairsVerified: verification.homeAffairsMatch.verified,
         listedDate: new Date(),
-        location: userLocation,
-        province: userProvince,
-        contactNumber: userPhone,
+        location: activeLocation,
+        province: activeProvince,
+        contactNumber: activePhone,
         views: 0,
         status: 'Active'
       };

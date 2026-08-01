@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Blockchain Credit Transaction Viewer
  * Shows transparent credit history stored on Huawei Blockchain Service
  */
@@ -9,6 +9,7 @@ import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Link as LinkIcon, Shield, CheckCircle, Clock, TrendingUp, Lock, Database } from 'lucide-react';
 import { huaweiCloud } from '../services/HuaweiCloudService';
+import { User } from '../types';
 import { toast } from 'sonner';
 
 interface BlockchainTransaction {
@@ -26,24 +27,26 @@ interface BlockchainTransaction {
 }
 
 interface BlockchainCreditViewerProps {
-  username: string;
+  user?: User;
+  username?: string;
 }
 
-export function BlockchainCreditViewer({ username }: BlockchainCreditViewerProps) {
+export function BlockchainCreditViewer({ user, username }: BlockchainCreditViewerProps) {
+  const activeUsername = username || user?.username || '';
   const [transactions, setTransactions] = useState<BlockchainTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [creditScore, setCreditScore] = useState(0);
 
   useEffect(() => {
     loadBlockchainData();
-  }, [username]);
+  }, [activeUsername]);
 
   const loadBlockchainData = () => {
     setLoading(true);
 
     // Load from localStorage blockchain
     const blockchain = JSON.parse(localStorage.getItem('huawei_blockchain') || '[]');
-    const userTransactions = blockchain.filter((tx: BlockchainTransaction) => tx.userId === username);
+    const userTransactions = blockchain.filter((tx: BlockchainTransaction) => tx.userId === activeUsername);
 
     setTransactions(userTransactions);
 
@@ -66,7 +69,7 @@ export function BlockchainCreditViewer({ username }: BlockchainCreditViewerProps
   const recordNewTransaction = async () => {
     toast.info('Recording transaction to blockchain...');
 
-    const result = await huaweiCloud.recordCreditTransaction(username, {
+    const result = await huaweiCloud.recordCreditTransaction(activeUsername, {
       amount: 150.00,
       type: 'LOAN',
       items: 3,

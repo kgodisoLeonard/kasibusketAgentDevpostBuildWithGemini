@@ -1,4 +1,4 @@
-﻿export interface User {
+export interface User {
   username: string;
   password: string;
   fullName: string;
@@ -39,6 +39,7 @@ export interface Owner {
 export interface SpazaShop {
   shopId: string;
   shopName: string;
+  name?: string;
   ownerName: string;
   ownerUsername: string;
   location: string;
@@ -58,6 +59,7 @@ export interface SpazaShop {
 }
 
 export interface Product {
+  id?: string;
   name: string;
   price: number;
   category: string;
@@ -76,11 +78,13 @@ export interface Combo {
   id: string;
   name: string;
   productIds: string[];      // array of product names or unique identifiers
+  items?: any[];
   price: number;            // total price for the combo
   discountPercentage: number; // calculated relative to sum of individual prices
 }
 
 export interface DeliveryDriver {
+  id?: string;
   name: string;
   vehicleType: 'Walking' | 'Bicycle' | 'Motorcycle' | 'Car' | 'Bakkie' | 'Donkey Cart';
   numberPlate: string;
