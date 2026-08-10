@@ -1,0 +1,42 @@
+name: Build & Deploy to Cloud Run
+
+on:
+  push:
+    branches: [ ci/deploy-cloudrun ]
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v1
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Configure gcloud
+        uses: google-github-actions/setup-gcloud@v1
+        with:
+          project_id: ${{ secrets.GCP_PROJECT }}
+
+      - name: Build and push container image
+        run: |
+          IMAGE=gcr.io/${{ secrets.GCP_PROJECT }}/kasibusket:${{ github.sha }}
+          gcloud builds submit --tag "$IMAGE"
+
+      - name: Deploy to Cloud Run
+        run: |
+          IMAGE=gcr.io/${{ secrets.GCP_PROJECT }}/kasibusket:${{ github.sha }}
+          gcloud run deploy kasibusket --image "$IMAGE" --region "${{ secrets.GCP_REGION }}" --platform managed --allow-unauthenticated --set-env-vars "DATABASE_URL=${{ secrets.DATABASE_URL }},JWT_SECRET=${{ secrets.JWT_SECRET }}"
